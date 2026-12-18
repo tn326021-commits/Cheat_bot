@@ -144,7 +144,7 @@ class BotRunner(threading.Thread):
             log("LLM lỗi:", e)
             self.send(
                 chat_id,
-                "⚠️ Không gọi được API AI.\nChi tiết: %s\n\nKiểm tra lại API key / base_url / model trong trang cấu hình." % e,
+                "⚠️ Không gọi được API AshnaAI.\nChi tiết: %s\n\nMở trang cấu hình, kiểm tra API key và chọn lại model." % e,
             )
             return
         except Exception as e:

@@ -7,7 +7,7 @@ import time
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import config, llm, prompts, store
+from . import config, llm, models, prompts, store
 from .bot import manager, log
 
 TEMPLATE_PATH = os.path.join(
@@ -21,6 +21,33 @@ _started_at = int(time.time())
 
 def _token_hash():
     return hashlib.sha256(("cheatlab:" + ADMIN_PASSWORD).encode()).hexdigest()
+
+
+def _model_options(cfg):
+    """HTML <option> cho dropdown model: dùng danh sách live nếu có key, kèm danh sách dựng sẵn."""
+    cur = models.ensure_default(cfg.get("model"))
+    live = models.fetch_live(cfg.get("api_key"))
+    groups = []
+    if live:
+        groups.append(("Model của key này", live))
+    for title, ids in models.GROUPS:
+        ids = [i for i in ids if not live or i in live or i == cur]
+        if ids:
+            groups.append((title, ids))
+    out, seen = [], set()
+    for title, ids in groups:
+        opts = []
+        for m in ids:
+            if m in seen:
+                continue
+            seen.add(m)
+            sel = " selected" if m == cur else ""
+            opts.append('<option value="%s"%s>%s</option>' % (html.escape(m), sel, html.escape(m)))
+        if opts:
+            out.append('<optgroup label="%s">%s</optgroup>' % (html.escape(title), "".join(opts)))
+    if cur and cur not in seen:
+        out.append('<option value="%s" selected>%s (đang lưu)</option>' % (html.escape(cur), html.escape(cur)))
+    return "".join(out)
 
 
 def render(template_vars):
@@ -92,10 +119,9 @@ class Handler(BaseHTTPRequestHandler):
             "API_KEY_MASK": (
                 "Đã lưu: " + config.mask(cfg.get("api_key"))
                 if cfg.get("api_key")
-                else "Dán API key của bạn vào đây"
+                else "Dán API key AshnaAI vào đây"
             ),
-            "BASE_URL": html.escape(cfg.get("base_url") or ""),
-            "MODEL": html.escape(cfg.get("model") or ""),
+            "MODEL_OPTIONS": _model_options(cfg),
             "DAILY_LIMIT": cfg.get("daily_limit"),
             "ADMIN_ID": html.escape(str(cfg.get("admin_id") or "")),
             "STATUS_STATE": html.escape(str(st.get("state") or "")),
@@ -107,16 +133,8 @@ class Handler(BaseHTTPRequestHandler):
             "HAS_TOKEN": "1" if cfg.get("bot_token") else "",
             "HAS_KEY": "1" if cfg.get("api_key") else "",
             "PASSWORD_ON": "1" if ADMIN_PASSWORD else "",
-            "PROV_CUSTOM": "" if cfg.get("provider") == "ashna" else "selected",
-            "PROV_ASHNA": "selected" if cfg.get("provider") == "ashna" else "",
-            "ASHNA_KEY_MASK": (
-                "Đã lưu: " + config.mask(cfg.get("ashna_api_key"))
-                if cfg.get("ashna_api_key")
-                else "Dán API key AshnaAI vào đây"
-            ),
-            "ASHNA_BASE_URL": html.escape(cfg.get("ashna_base_url") or ""),
-            "ASHNA_MODEL": html.escape(cfg.get("ashna_model") or ""),
             "SYSTEM_PROMPT": html.escape(cfg.get("system_prompt") or prompts.SYSTEM_PROMPT_VI),
+            "DEFAULT_PROMPT": html.escape(prompts.SYSTEM_PROMPT_VI),
             "PROMPT_NOTE": (
                 "Đang dùng prompt tuỳ chỉnh. Xoá hết nội dung rồi lưu để về mặc định."
                 if cfg.get("system_prompt")
@@ -173,9 +191,13 @@ class Handler(BaseHTTPRequestHandler):
 
         if path == "/save":
             cur = config.load()
+            model = (form.get("model") or "").strip()
+            if model not in models.all_ids():
+                # model lạ (vd key có model mới) vẫn cho lưu, nhưng chỉ nhận id hợp lệ dạng chuỗi ngắn
+                model = model if model and len(model) <= 64 else (cur.get("model") or config.ASHNA_MODEL_DEFAULT)
             updates = {
-                "base_url": form.get("base_url") or cur.get("base_url"),
-                "model": form.get("model") or cur.get("model"),
+                "base_url": config.ASHNA_BASE_URL,
+                "model": model,
                 "daily_limit": form.get("daily_limit") or cur.get("daily_limit"),
                 "admin_id": form.get("admin_id") or "",
             }
@@ -183,11 +205,6 @@ class Handler(BaseHTTPRequestHandler):
             key = (form.get("api_key") or "").strip()
             updates["bot_token"] = token or cur.get("bot_token")
             updates["api_key"] = key or cur.get("api_key")
-            updates["provider"] = "ashna" if form.get("provider") == "ashna" else "custom"
-            ak = (form.get("ashna_api_key") or "").strip()
-            updates["ashna_api_key"] = ak or cur.get("ashna_api_key")
-            updates["ashna_base_url"] = form.get("ashna_base_url") or ""
-            updates["ashna_model"] = form.get("ashna_model") or ""
             sp = (form.get("system_prompt") or "").strip()
             # Nếu để nguyên prompt mặc định thì không lưu đè, để sau này sửa mặc định vẫn có hiệu lực
             updates["system_prompt"] = "" if sp == prompts.SYSTEM_PROMPT_VI.strip() else sp
@@ -210,21 +227,42 @@ class Handler(BaseHTTPRequestHandler):
                 notes.append("❌ Chưa có bot token")
 
             _, key_, model_ = config.active(cfg)
-            prov = "AshnaAI" if cfg.get("provider") == "ashna" else "API"
             if key_:
                 try:
                     llm.ping(cfg, timeout=25)
-                    notes.append("✅ %s key hoạt động — model %s" % (prov, model_))
+                    notes.append("✅ AshnaAI key hoạt động — model %s" % model_)
                 except Exception as e:
                     level = "warn" if level == "ok" else level
-                    notes.append("⚠️ %s key/model chưa kiểm tra được: %s" % (prov, str(e)[:180]))
+                    notes.append("⚠️ AshnaAI key/model chưa kiểm tra được: %s" % (str(e)[:180]))
             else:
                 level = "err"
-                notes.append("❌ Chưa có API key cho nhà cung cấp đang chọn (%s)" % prov)
+                notes.append("❌ Chưa có API key AshnaAI")
 
             manager.restart()
             notes.append("🔁 Đã khởi động lại bot với cấu hình mới.")
             page = render(self._page_vars("<br>".join(notes), level))
+            return self._send(200, page)
+
+        if path == "/save-prompt":
+            sp = (form.get("system_prompt") or "").strip()
+            if sp == prompts.SYSTEM_PROMPT_VI.strip():
+                sp = ""  # giống mặc định thì lưu rỗng để theo bản mặc định của code
+            if not sp:
+                cfg = config.save({"system_prompt": ""})
+                page = render(self._page_vars(
+                    "♻️ Prompt đang để trống → bot dùng prompt mặc định.<br>"
+                    "✅ Đã lưu system prompt. Có hiệu lực từ câu hỏi tiếp theo (không cần khởi động lại bot).", "ok"))
+                return self._send(200, page)
+            cfg = config.save({"system_prompt": sp})
+            page = render(self._page_vars(
+                "✅ Đã lưu system prompt (%d ký tự). Có hiệu lực từ câu hỏi tiếp theo (không cần khởi động lại bot)."
+                % len(sp), "ok"))
+            return self._send(200, page)
+
+        if path == "/reset-prompt":
+            config.save({"system_prompt": ""})
+            page = render(self._page_vars(
+                "♻️ Đã khôi phục system prompt mặc định. Có hiệu lực từ câu hỏi tiếp theo.", "ok"))
             return self._send(200, page)
 
         if path == "/restart":
