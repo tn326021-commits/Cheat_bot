@@ -45,7 +45,7 @@ class BotRunner(threading.Thread):
             raise RuntimeError("chưa có bot token")
         url = "%s/bot%s/%s" % (TG_API_BASE, token, method)
         data = None
-        headers = {"User-Agent": "cheatlab-bot/1.0"}
+        headers = {"User-Agent": "cheatlab-client/1.0"}
         if params:
             data = json.dumps(params).encode("utf-8")
             headers["Content-Type"] = "application/json"

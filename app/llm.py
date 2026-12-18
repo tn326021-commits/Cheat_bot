@@ -27,7 +27,7 @@ def chat(cfg, messages, timeout=90):
         headers={
             "Content-Type": "application/json",
             "Authorization": "Bearer " + key,
-            "User-Agent": "cheatlab-bot/1.0",
+            "User-Agent": "cheatlab-client/1.0",
         },
         method="POST",
     )
@@ -40,6 +40,13 @@ def chat(cfg, messages, timeout=90):
             body = e.read().decode("utf-8", "replace")[:400]
         except Exception:
             pass
+        if e.code == 403:
+            raise LLMError(
+                "HTTP 403: %s — key không có quyền với model này, hoặc model không tồn tại cho key. "
+                "Thử model khác (gpt-4o-mini, ashna-x1) hoặc tạo key mới." % (body or e.reason)
+            )
+        if e.code == 401:
+            raise LLMError("HTTP 401: API key sai hoặc đã bị thu hồi.")
         raise LLMError("HTTP %s: %s" % (e.code, body or e.reason))
     except urllib.error.URLError as e:
         raise LLMError("Không kết nối được API: %s" % e.reason)

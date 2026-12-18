@@ -84,7 +84,7 @@ def _candidates(key):
 def fetch_models(base, key, timeout=10):
     req = urllib.request.Request(
         base.rstrip("/") + "/models",
-        headers={"Authorization": "Bearer " + key, "User-Agent": "cheatlab-bot/1.0"},
+        headers={"Authorization": "Bearer " + key, "User-Agent": "cheatlab-client/1.0"},
     )
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         data = json.loads(resp.read().decode("utf-8", "replace"))
