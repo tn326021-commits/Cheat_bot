@@ -23,15 +23,15 @@ Không cần `pip install` gì cả — project dùng Python thuần (3.9+).
 | Ô | Lấy ở đâu |
 |---|---|
 | **Bot token** | Telegram → [@BotFather](https://t.me/BotFather) → `/mybots` → chọn bot → **API Token** |
-| **API key** | Trang quản lý của nhà cung cấp AI (DeepSeek / OpenAI / Gemini / OpenRouter / Groq) |
-| **Nhà cung cấp** | Chọn trong danh sách, nó tự điền `base_url` + `model` |
+| **AshnaAI API key** | [app.ashna.ai → Account → API](https://app.ashna.ai/account?tab=api) |
+| **Model** | Chọn trong dropdown (71 model của AshnaAI) — không cần gõ tay |
 | **Giới hạn câu/ngày** | `0` = không giới hạn |
 
 Lưu xong bot tự khởi động lại. Trang sẽ báo:
 
 ```
 ✅ Token bot hợp lệ — bot @ten_bot_cua_ban
-✅ API key hoạt động — model deepseek-chat
+✅ AshnaAI key hoạt động — model gpt-4.1-mini
 🔁 Đã khởi động lại bot với cấu hình mới.
 ```
 
@@ -77,9 +77,9 @@ docker compose up -d --build
 
 1. Đẩy thư mục này lên một repo **private** trên GitHub
 2. Render → **New** → **Blueprint** → chọn repo (đã có `render.yaml`)
-3. Điền các biến khi Render hỏi: `ADMIN_PASSWORD`, `BOT_TOKEN`, `AI_API_KEY`
+3. Điền các biến khi Render hỏi: `ADMIN_PASSWORD`, `BOT_TOKEN`, `ASHNA_API_KEY`, `ASHNA_MODEL`
 
-⚠️ Gói free của Render không có ổ đĩa vĩnh viễn: nếu bạn điền trên web thì sau lần deploy/restart tiếp theo cấu hình sẽ mất. Vì vậy trên Render nên điền bằng **Environment Variables** (`BOT_TOKEN`, `AI_API_KEY`, `AI_BASE_URL`, `AI_MODEL`) — lúc đó web chỉ để xem trạng thái.
+⚠️ Gói free của Render không có ổ đĩa vĩnh viễn: nếu bạn điền trên web thì sau lần deploy/restart tiếp theo cấu hình sẽ mất. Vì vậy trên Render nên điền bằng **Environment Variables** (`BOT_TOKEN`, `ASHNA_API_KEY`, `ASHNA_MODEL`) — lúc đó web chỉ để xem trạng thái.
 
 ⚠️ Gói free cũng ngủ sau ~15 phút không có request. Bot long-polling vẫn tự chạy lại khi trang bị gọi, nhưng muốn bot thức liên tục thì dùng UptimeRobot ping `/healthz` mỗi 10 phút, hoặc lên gói Starter.
 
@@ -92,9 +92,8 @@ docker compose up -d --build
 | Biến | Ý nghĩa |
 |---|---|
 | `BOT_TOKEN` | token bot |
-| `AI_API_KEY` | API key |
-| `AI_BASE_URL` | ví dụ `https://api.deepseek.com/v1` |
-| `AI_MODEL` | ví dụ `deepseek-chat` |
+| `ASHNA_API_KEY` | API key AshnaAI |
+| `ASHNA_MODEL` | model id, ví dụ `gpt-4.1-mini` |
 | `DAILY_LIMIT` | số câu / người / ngày |
 | `ADMIN_PASSWORD` | mật khẩu vào trang cấu hình (nên đặt) |
 | `PORT` | cổng web, mặc định `8080` |
@@ -110,7 +109,8 @@ cheatbot/
 ├── app/
 │   ├── config.py         # đọc/ghi data/config.json
 │   ├── store.py          # SQLite: lịch sử chat, đếm lượt theo ngày
-│   ├── llm.py            # gọi API AI (OpenAI-compatible)
+│   ├── llm.py            # gọi API AshnaAI (OpenAI-compatible)
+│   ├── models.py         # danh sách 71 model AshnaAI cho dropdown
 │   ├── prompts.py        # nhân vật + giới hạn phạm vi của bot
 │   ├── bot.py            # long polling Telegram, xử lý tin nhắn
 │   └── web.py            # trang cấu hình + /status + /healthz
@@ -133,7 +133,7 @@ cheatbot/
 
 **System prompt trên web:** mục *📝 System prompt* trong trang cấu hình. Sửa nội dung rồi bấm lưu là bot dùng ngay (không cần sửa code). Xoá hết nội dung rồi lưu để về mặc định.
 
-**AshnaAI:** mục *✨ AshnaAI*. Điền API key, base URL và model của AshnaAI, rồi chọn "AshnaAI" ở ô *Provider đang dùng*. Có thể điền bằng biến môi trường `ASHNA_API_KEY`, `ASHNA_BASE_URL`, `ASHNA_MODEL` và `AI_PROVIDER=ashna`. Base URL phải tương thích OpenAI (`/chat/completions`).
+**AshnaAI:** AshnaAI là nhà cung cấp duy nhất. Trong mục *🧠 AshnaAI* chỉ cần dán API key và chọn model từ dropdown. Base URL cố định là `https://api.ashna.ai/v1/api` (không cần nhập). Có thể điền trước bằng biến môi trường `ASHNA_API_KEY`, `ASHNA_MODEL`.
 
 **Python sandbox (`/py`):**
 - Mặc định tắt. Bật ở mục *🐍 Python sandbox* và điền Telegram ID của bạn ở mục *Tuỳ chọn*.
@@ -178,10 +178,12 @@ Image có sẵn numpy, sympy và pillow. Muốn thêm thư viện thì sửa dò
 
 ---
 
-## 10. Chỉ cần dán API key
+## 10. API duy nhất: AshnaAI
 
-- **DeepSeek, OpenAI, Gemini, OpenRouter, Groq:** chỉ dán API key vào trang cấu hình. Bot tự nhận nhà cung cấp theo tiền tố key (ví dụ `gsk_` là Groq, `AIza` là Gemini, `sk-or-` là OpenRouter). Với key `sk-` thì bot thử DeepSeek rồi OpenAI. Sau đó bot lấy danh sách model và chọn model phù hợp. Chỉ các nhà cung cấp có trong `app/providers.py` được thử, bot không dò địa chỉ lạ.
-- **AshnaAI:** chỉ cần dán API key. Địa chỉ mặc định là `https://api.ashna.ai/v1/api`, bot tự lấy model từ đó. Muốn đổi thì sửa mục *Nâng cao: địa chỉ AshnaAI* hoặc biến môi trường `ASHNA_BASE_URL`.
-- Các ô *Nâng cao* chỉ dùng khi muốn ghi đè thủ công. Để trống thì bot tự xử lý.
+- Chỉ cần **AshnaAI API key** + **chọn model** trong dropdown. Không còn ô base URL hay ô model phải gõ tay.
+- Base URL cố định: `https://api.ashna.ai/v1/api`.
+- Danh sách model trong dropdown gồm 71 model id của AshnaAI (nhóm theo OpenAI / Anthropic / Google / DeepSeek / GLM / Kimi / xAI / Mistral / Khác). Nếu API key hợp lệ, trang cấu hình còn tự lấy danh sách model live của tài khoản và đưa lên đầu.
+- Muốn đổi model: mở trang cấu hình → chọn trong dropdown → **Lưu & chạy bot**.
+- Cấu hình cũ (`data/config.json` có `ashna_api_key` / `ashna_model`) được tự động chuyển sang dạng mới, không cần làm gì.
 
 **Model AshnaAI:** bot ưu tiên `gpt-4.1-mini`, rồi lần lượt `deepseek-v4-flash`, `gemini-2.5-Flash`, `claude-haiku-4.5`. Nếu không có model nào trong số này, bot lấy model chat đầu tiên trong danh sách live. Danh sách đầy đủ (71 model) lấy từ `https://api.ashna.ai/v1/api/models`. Trong trang cấu hình, khi chọn routing trên AshnaAI, hãy chọn **Off** để model bot gửi được dùng đúng.

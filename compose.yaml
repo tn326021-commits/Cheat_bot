@@ -8,9 +8,8 @@ services:
     environment:
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
       BOT_TOKEN: ${BOT_TOKEN:-}
-      AI_API_KEY: ${AI_API_KEY:-}
-      AI_BASE_URL: ${AI_BASE_URL:-https://api.deepseek.com/v1}
-      AI_MODEL: ${AI_MODEL:-deepseek-chat}
+      ASHNA_API_KEY: ${ASHNA_API_KEY:-}
+      ASHNA_MODEL: ${ASHNA_MODEL:-gpt-4.1-mini}
       DAILY_LIMIT: ${DAILY_LIMIT:-40}
     volumes:
       - ./data:/app/data

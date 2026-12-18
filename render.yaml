@@ -11,11 +11,9 @@ services:
         sync: false
       - key: BOT_TOKEN
         sync: false
-      - key: AI_API_KEY
+      - key: ASHNA_API_KEY
         sync: false
-      - key: AI_BASE_URL
-        value: https://api.deepseek.com/v1
-      - key: AI_MODEL
-        value: deepseek-chat
+      - key: ASHNA_MODEL
+        value: gpt-4.1-mini
       - key: DAILY_LIMIT
         value: "40"
