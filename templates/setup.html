@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cheat Lab Bot · Cấu hình</title>
+<style>
+  :root{
+    --bg:#0b0e14; --card:#121724; --card2:#0f1420; --line:#1f2937;
+    --txt:#e6edf7; --muted:#8b98ad; --acc:#39d98a; --acc2:#3b82f6;
+    --warn:#f5a623; --err:#ef4444;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(1200px 600px at 10% -10%,#16233a 0%,#0b0e14 55%);
+       color:var(--txt);font:15px/1.55 -apple-system,Segoe UI,Roboto,system-ui,sans-serif;
+       padding:22px 16px 60px}
+  .wrap{max-width:880px;margin:0 auto}
+  header{display:flex;align-items:center;gap:12px;margin-bottom:18px;flex-wrap:wrap}
+  .logo{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;
+        background:linear-gradient(135deg,var(--acc),var(--acc2));font-size:22px}
+  h1{font-size:20px;margin:0}
+  .sub{color:var(--muted);font-size:13px;margin-top:2px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin-bottom:16px}
+  .card h2{font-size:15px;margin:0 0 14px;display:flex;align-items:center;gap:8px}
+  .badge{font-size:11px;padding:3px 9px;border-radius:999px;background:#1b2536;color:var(--muted);font-weight:600}
+  label{display:block;font-size:12.5px;color:var(--muted);margin:14px 0 6px;font-weight:600}
+  label:first-of-type{margin-top:0}
+  input,select{width:100%;background:var(--card2);border:1px solid var(--line);color:var(--txt);
+        border-radius:10px;padding:11px 12px;font-size:14px;outline:none;transition:.15s}
+  input:focus,select:focus{border-color:var(--acc2);box-shadow:0 0 0 3px rgba(59,130,246,.15)}
+  input::placeholder{color:#54607a}
+  .hint{font-size:12px;color:var(--muted);margin-top:5px}
+  .hint a{color:var(--acc2);text-decoration:none}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .btn{margin-top:18px;width:100%;border:0;border-radius:12px;padding:13px;font-size:15px;
+       font-weight:700;color:#04170e;cursor:pointer;background:linear-gradient(135deg,var(--acc),#2bb673)}
+  .btn:hover{filter:brightness(1.08)}
+  .btn.ghost{background:#1b2536;color:var(--txt);font-weight:600;font-size:13.5px;padding:10px}
+  .msg{border-radius:12px;padding:12px 14px;margin-bottom:16px;font-size:13.5px;line-height:1.7;white-space:pre-wrap}
+  .msg.ok{background:rgba(57,217,138,.09);border:1px solid rgba(57,217,138,.35)}
+  .msg.warn{background:rgba(245,166,35,.09);border:1px solid rgba(245,166,35,.35)}
+  .msg.err{background:rgba(239,68,68,.09);border:1px solid rgba(239,68,68,.35)}
+  .status{display:flex;align-items:center;gap:10px;font-size:14px}
+  .dot{width:10px;height:10px;border-radius:50%;background:#54607a;flex:0 0 auto}
+  .dot.on{background:var(--acc);box-shadow:0 0 0 4px rgba(57,217,138,.15);animation:p 2s infinite}
+  .dot.off{background:var(--err)}
+  @keyframes p{50%{opacity:.45}}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}
+  .stat{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:12px;text-align:center}
+  .stat b{display:block;font-size:20px}
+  .stat span{font-size:11.5px;color:var(--muted)}
+  ol.steps{margin:0;padding-left:20px;color:#c7d2e2;font-size:13.5px;line-height:1.9}
+  ol.steps code{background:#0b1120;border:1px solid var(--line);padding:1px 6px;border-radius:6px;font-size:12.5px}
+  .foot{text-align:center;color:#54607a;font-size:12px;margin-top:22px}
+  @media(max-width:600px){
+    .row{grid-template-columns:1fr}
+    body{padding:16px 12px 50px}
+    h1{font-size:18px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">🎯</div>
+    <div>
+      <h1>Cheat Lab Bot</h1>
+      <div class="sub">Bot Telegram chuyên cheat game / Cheat Engine / bộ nhớ game</div>
+    </div>
+  </header>
+
+  {{MESSAGE_BLOCK}}
+
+  <div class="card">
+    <h2>📡 Trạng thái <span class="badge" id="state-badge">…</span></h2>
+    <div class="status">
+      <span class="dot" id="dot"></span>
+      <span id="status-text">Đang kiểm tra…</span>
+    </div>
+    <div class="stats">
+      <div class="stat"><b id="s-users">{{STAT_USERS}}</b><span>Người dùng</span></div>
+      <div class="stat"><b id="s-msgs">{{STAT_MSGS}}</b><span>Tổng câu hỏi</span></div>
+      <div class="stat"><b id="s-today">{{STAT_TODAY}}</b><span>Lượt hôm nay</span></div>
+    </div>
+  </div>
+
+  <form method="post" action="/save">
+    <div class="card">
+      <h2>🔑 Kết nối Telegram</h2>
+      <label>Bot token (lấy ở @BotFather)</label>
+      <input type="password" name="bot_token" autocomplete="off"
+             placeholder="{{BOT_TOKEN_MASK}}">
+      <div class="hint">Vào Telegram → <a href="https://t.me/BotFather" target="_blank" rel="noopener">@BotFather</a> → /mybots → chọn bot → API Token. Để trống nếu không đổi.</div>
+    </div>
+
+    <div class="card">
+      <h2>🧠 API của AI</h2>
+      <label>Nhà cung cấp (chọn để tự điền base_url + model)</label>
+      <select id="preset">
+        <option value="">— Chọn nhanh —</option>
+        <option value="https://api.deepseek.com/v1|deepseek-chat">DeepSeek (deepseek-chat)</option>
+        <option value="https://api.openai.com/v1|gpt-4o-mini">OpenAI (gpt-4o-mini)</option>
+        <option value="https://generativelanguage.googleapis.com/v1beta/openai|gemini-2.0-flash">Google Gemini (OpenAI-compat)</option>
+        <option value="https://openrouter.ai/api/v1|deepseek/deepseek-chat">OpenRouter</option>
+        <option value="https://api.groq.com/openai/v1|llama-3.3-70b-versatile">Groq</option>
+      </select>
+
+      <label>API key</label>
+      <input type="password" name="api_key" autocomplete="off"
+             placeholder="{{API_KEY_MASK}}">
+      <div class="hint">Key của bạn chỉ lưu trên server này, không gửi đi đâu khác.</div>
+
+      <div class="row">
+        <div>
+          <label>Base URL</label>
+          <input type="text" name="base_url" id="base_url" value="{{BASE_URL}}" placeholder="https://api.deepseek.com/v1">
+        </div>
+        <div>
+          <label>Model</label>
+          <input type="text" name="model" id="model" value="{{MODEL}}" placeholder="deepseek-chat">
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>⚙️ Tuỳ chọn</h2>
+      <div class="row">
+        <div>
+          <label>Giới hạn số câu / người / ngày</label>
+          <input type="number" name="daily_limit" value="{{DAILY_LIMIT}}" min="0">
+          <div class="hint">0 = không giới hạn</div>
+        </div>
+        <div>
+          <label>Telegram ID của bạn (tuỳ chọn)</label>
+          <input type="text" name="admin_id" value="{{ADMIN_ID}}" placeholder="để trống cũng được">
+          <div class="hint">Dùng để bạn tự nhận log, không bắt buộc</div>
+        </div>
+      </div>
+    </div>
+
+    <button class="btn" type="submit">💾 Lưu &amp; chạy bot</button>
+  </form>
+
+  <div class="card">
+    <h2>🚀 Sau khi lưu</h2>
+    <ol class="steps">
+      <li>Mở Telegram, tìm đúng bot bạn vừa tạo → bấm <code>Start</code></li>
+      <li>Gửi thử: <em>"cách tìm địa chỉ máu trong Cheat Engine"</em></li>
+      <li>Bot trả lời là xong. Không trả lời thì xem ô trạng thái phía trên.</li>
+    </ol>
+    <form method="post" action="/restart" style="margin-top:14px">
+      <button class="btn ghost" type="submit">🔁 Khởi động lại bot</button>
+    </form>
+  </div>
+
+  <div class="foot">Cấu hình lưu tại <code>data/config.json</code> · đừng chia sẻ file này</div>
+</div>
+
+<script>
+  const badge = document.getElementById('state-badge');
+  const dot = document.getElementById('dot');
+  const txt = document.getElementById('status-text');
+  const label = {running:'Đang chạy', starting:'Đang khởi động', idle:'Chưa chạy',
+                 error:'Lỗi kết nối', no_token:'Chưa có token', stopped:'Đã dừng'};
+
+  async function poll(){
+    try{
+      const r = await fetch('/status', {cache:'no-store'});
+      const s = await r.json();
+      const cfg = s.configured;
+      badge.textContent = label[s.state] || s.state;
+      if(s.state === 'running'){
+        dot.className = 'dot on';
+        txt.textContent = 'Bot @' + s.username + ' đang trả lời tin nhắn' + (cfg ? '' : ' (thiếu key)');
+      }else if(s.state === 'error' || s.state === 'no_token'){
+        dot.className = 'dot off';
+        txt.textContent = (label[s.state] || s.state) + (s.error ? ': ' + s.error : '');
+      }else{
+        dot.className = 'dot';
+        txt.textContent = label[s.state] || s.state;
+      }
+      if(s.stats){
+        document.getElementById('s-users').textContent = s.stats.users;
+        document.getElementById('s-msgs').textContent = s.stats.messages;
+        document.getElementById('s-today').textContent = s.stats.today;
+      }
+    }catch(e){ badge.textContent='?'; txt.textContent='Không đọc được trạng thái'; }
+  }
+  document.getElementById('preset').addEventListener('change', e=>{
+    if(!e.target.value) return;
+    const [base, model] = e.target.value.split('|');
+    document.getElementById('base_url').value = base;
+    document.getElementById('model').value = model;
+  });
+  poll();
+  setInterval(poll, 4000);
+</script>
+</body>
+      </html>
+        
