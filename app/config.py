@@ -13,9 +13,11 @@ DEFAULTS = {
     "model": "deepseek-chat",
     # provider đang dùng: "custom" (ô API chung) hoặc "ashna" (AshnaAI)
     "provider": "custom",
+    # Nhà cung cấp được tự nhận từ API key (ví dụ "deepseek", "groq")
+    "detected_provider": "",
     "ashna_api_key": "",
-    "ashna_base_url": "",
-    "ashna_model": "",
+    "ashna_base_url": "https://api.ashna.ai/v1/api",
+    "ashna_model": "gpt-4.1-mini",
     # rỗng = dùng system prompt mặc định trong app/prompts.py
     "system_prompt": "",
     # Python sandbox: chỉ admin dùng được lệnh /py, mặc định tắt
@@ -47,6 +49,8 @@ def _read_file():
                 cfg.update(json.load(f) or {})
         except Exception:
             pass
+    if not str(cfg.get("ashna_base_url") or "").strip():
+        cfg["ashna_base_url"] = DEFAULTS["ashna_base_url"]
     return cfg
 
 
@@ -97,7 +101,7 @@ def save(updates):
         cfg["model"] = str(cfg.get("model") or DEFAULTS["model"]).strip()
         cfg["provider"] = "ashna" if cfg.get("provider") == "ashna" else "custom"
         cfg["ashna_api_key"] = str(cfg.get("ashna_api_key") or "").strip()
-        cfg["ashna_base_url"] = str(cfg.get("ashna_base_url") or "").strip().rstrip("/")
+        cfg["ashna_base_url"] = str(cfg.get("ashna_base_url") or DEFAULTS["ashna_base_url"]).strip().rstrip("/")
         cfg["ashna_model"] = str(cfg.get("ashna_model") or "").strip()
         cfg["system_prompt"] = str(cfg.get("system_prompt") or "").strip()
         cfg["sandbox_enabled"] = bool(cfg.get("sandbox_enabled"))
