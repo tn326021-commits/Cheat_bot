@@ -11,6 +11,19 @@ DEFAULTS = {
     "api_key": "",
     "base_url": "https://api.deepseek.com/v1",
     "model": "deepseek-chat",
+    # provider đang dùng: "custom" (ô API chung) hoặc "ashna" (AshnaAI)
+    "provider": "custom",
+    "ashna_api_key": "",
+    "ashna_base_url": "",
+    "ashna_model": "",
+    # rỗng = dùng system prompt mặc định trong app/prompts.py
+    "system_prompt": "",
+    # Python sandbox: chỉ admin dùng được lệnh /py, mặc định tắt
+    "sandbox_enabled": False,
+    # Telegram ID được dùng /py (ngăn cách bằng dấu phẩy). Admin luôn dùng được.
+    "sandbox_users": "",
+    # Số lượt /py mỗi người mỗi ngày (0 = không giới hạn). Admin không bị giới hạn.
+    "py_daily_limit": 20,
     "daily_limit": 40,
     "admin_id": "",
     "language": "vi",
@@ -26,29 +39,45 @@ def _ensure_dir():
     os.makedirs(DATA_DIR, exist_ok=True)
 
 
+def _read_file():
+    cfg = dict(DEFAULTS)
+    if os.path.exists(CONFIG_PATH):
+        try:
+            with open(CONFIG_PATH, "r", encoding="utf-8") as f:
+                cfg.update(json.load(f) or {})
+        except Exception:
+            pass
+    return cfg
+
+
 def load():
     global _cache
     with _lock:
         if _cache is not None:
             return dict(_cache)
-        cfg = dict(DEFAULTS)
-        if os.path.exists(CONFIG_PATH):
+        cfg = _read_file()
+        env = os.environ
+        if env.get("BOT_TOKEN"):
+            cfg["bot_token"] = env["BOT_TOKEN"].strip()
+        if env.get("AI_API_KEY"):
+            cfg["api_key"] = env["AI_API_KEY"].strip()
+        if env.get("AI_BASE_URL"):
+            cfg["base_url"] = env["AI_BASE_URL"].strip()
+        if env.get("AI_MODEL"):
+            cfg["model"] = env["AI_MODEL"].strip()
+        if env.get("AI_PROVIDER"):
+            cfg["provider"] = env["AI_PROVIDER"].strip()
+        if env.get("ASHNA_API_KEY"):
+            cfg["ashna_api_key"] = env["ASHNA_API_KEY"].strip()
+        if env.get("ASHNA_BASE_URL"):
+            cfg["ashna_base_url"] = env["ASHNA_BASE_URL"].strip()
+        if env.get("ASHNA_MODEL"):
+            cfg["ashna_model"] = env["ASHNA_MODEL"].strip()
+        if env.get("SANDBOX_ENABLED"):
+            cfg["sandbox_enabled"] = env["SANDBOX_ENABLED"].strip() == "1"
+        if env.get("DAILY_LIMIT"):
             try:
-                with open(CONFIG_PATH, "r", encoding="utf-8") as f:
-                    cfg.update(json.load(f) or {})
-            except Exception:
-                pass
-        if os.environ.get("BOT_TOKEN"):
-            cfg["bot_token"] = os.environ["BOT_TOKEN"].strip()
-        if os.environ.get("AI_API_KEY"):
-            cfg["api_key"] = os.environ["AI_API_KEY"].strip()
-        if os.environ.get("AI_BASE_URL"):
-            cfg["base_url"] = os.environ["AI_BASE_URL"].strip()
-        if os.environ.get("AI_MODEL"):
-            cfg["model"] = os.environ["AI_MODEL"].strip()
-        if os.environ.get("DAILY_LIMIT"):
-            try:
-                cfg["daily_limit"] = max(0, int(os.environ["DAILY_LIMIT"]))
+                cfg["daily_limit"] = max(0, int(env["DAILY_LIMIT"]))
             except Exception:
                 pass
         _cache = cfg
@@ -58,13 +87,7 @@ def load():
 def save(updates):
     global _cache
     with _lock:
-        cfg = dict(DEFAULTS)
-        if os.path.exists(CONFIG_PATH):
-            try:
-                with open(CONFIG_PATH, "r", encoding="utf-8") as f:
-                    cfg.update(json.load(f) or {})
-            except Exception:
-                pass
+        cfg = _read_file()
         for k, v in updates.items():
             if k in DEFAULTS:
                 cfg[k] = v
@@ -72,6 +95,17 @@ def save(updates):
         cfg["api_key"] = str(cfg.get("api_key") or "").strip()
         cfg["base_url"] = str(cfg.get("base_url") or DEFAULTS["base_url"]).strip().rstrip("/")
         cfg["model"] = str(cfg.get("model") or DEFAULTS["model"]).strip()
+        cfg["provider"] = "ashna" if cfg.get("provider") == "ashna" else "custom"
+        cfg["ashna_api_key"] = str(cfg.get("ashna_api_key") or "").strip()
+        cfg["ashna_base_url"] = str(cfg.get("ashna_base_url") or "").strip().rstrip("/")
+        cfg["ashna_model"] = str(cfg.get("ashna_model") or "").strip()
+        cfg["system_prompt"] = str(cfg.get("system_prompt") or "").strip()
+        cfg["sandbox_enabled"] = bool(cfg.get("sandbox_enabled"))
+        cfg["sandbox_users"] = str(cfg.get("sandbox_users") or "").strip()
+        try:
+            cfg["py_daily_limit"] = max(0, int(cfg.get("py_daily_limit") or 0))
+        except Exception:
+            cfg["py_daily_limit"] = DEFAULTS["py_daily_limit"]
         try:
             cfg["daily_limit"] = max(0, int(cfg.get("daily_limit") or 0))
         except Exception:
@@ -93,9 +127,26 @@ def save(updates):
         return dict(cfg)
 
 
+def active(cfg=None):
+    """Trả về (base_url, api_key, model) của provider đang chọn."""
+    cfg = cfg or load()
+    if cfg.get("provider") == "ashna":
+        return (
+            str(cfg.get("ashna_base_url") or "").rstrip("/"),
+            str(cfg.get("ashna_api_key") or ""),
+            str(cfg.get("ashna_model") or ""),
+        )
+    return (
+        str(cfg.get("base_url") or "").rstrip("/"),
+        str(cfg.get("api_key") or ""),
+        str(cfg.get("model") or ""),
+    )
+
+
 def is_ready(cfg=None):
     cfg = cfg or load()
-    return bool(cfg.get("bot_token")) and bool(cfg.get("api_key"))
+    _, key, _ = active(cfg)
+    return bool(cfg.get("bot_token")) and bool(key)
 
 
 def mask(value):

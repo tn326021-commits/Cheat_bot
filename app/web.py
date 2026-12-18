@@ -7,7 +7,7 @@ import time
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from . import config, llm, store
+from . import config, llm, prompts, store
 from .bot import manager, log
 
 TEMPLATE_PATH = os.path.join(
@@ -107,6 +107,24 @@ class Handler(BaseHTTPRequestHandler):
             "HAS_TOKEN": "1" if cfg.get("bot_token") else "",
             "HAS_KEY": "1" if cfg.get("api_key") else "",
             "PASSWORD_ON": "1" if ADMIN_PASSWORD else "",
+            "PROV_CUSTOM": "" if cfg.get("provider") == "ashna" else "selected",
+            "PROV_ASHNA": "selected" if cfg.get("provider") == "ashna" else "",
+            "ASHNA_KEY_MASK": (
+                "Đã lưu: " + config.mask(cfg.get("ashna_api_key"))
+                if cfg.get("ashna_api_key")
+                else "Dán API key AshnaAI vào đây"
+            ),
+            "ASHNA_BASE_URL": html.escape(cfg.get("ashna_base_url") or ""),
+            "ASHNA_MODEL": html.escape(cfg.get("ashna_model") or ""),
+            "SYSTEM_PROMPT": html.escape(cfg.get("system_prompt") or prompts.SYSTEM_PROMPT_VI),
+            "PROMPT_NOTE": (
+                "Đang dùng prompt tuỳ chỉnh. Xoá hết nội dung rồi lưu để về mặc định."
+                if cfg.get("system_prompt")
+                else "Đang dùng prompt mặc định. Sửa rồi bấm lưu để ghi đè."
+            ),
+            "SANDBOX_CHECKED": "checked" if cfg.get("sandbox_enabled") else "",
+            "SANDBOX_USERS": html.escape(cfg.get("sandbox_users") or ""),
+            "PY_DAILY_LIMIT": cfg.get("py_daily_limit", 20),
             "UPTIME": int(time.time() - _started_at),
         }
 
@@ -165,6 +183,17 @@ class Handler(BaseHTTPRequestHandler):
             key = (form.get("api_key") or "").strip()
             updates["bot_token"] = token or cur.get("bot_token")
             updates["api_key"] = key or cur.get("api_key")
+            updates["provider"] = "ashna" if form.get("provider") == "ashna" else "custom"
+            ak = (form.get("ashna_api_key") or "").strip()
+            updates["ashna_api_key"] = ak or cur.get("ashna_api_key")
+            updates["ashna_base_url"] = form.get("ashna_base_url") or ""
+            updates["ashna_model"] = form.get("ashna_model") or ""
+            sp = (form.get("system_prompt") or "").strip()
+            # Nếu để nguyên prompt mặc định thì không lưu đè, để sau này sửa mặc định vẫn có hiệu lực
+            updates["system_prompt"] = "" if sp == prompts.SYSTEM_PROMPT_VI.strip() else sp
+            updates["sandbox_enabled"] = form.get("sandbox_enabled") == "1"
+            updates["sandbox_users"] = form.get("sandbox_users") or ""
+            updates["py_daily_limit"] = form.get("py_daily_limit") or cur.get("py_daily_limit")
             cfg = config.save(updates)
 
             notes = []
@@ -180,16 +209,18 @@ class Handler(BaseHTTPRequestHandler):
                 level = "err"
                 notes.append("❌ Chưa có bot token")
 
-            if cfg.get("api_key"):
+            _, key_, model_ = config.active(cfg)
+            prov = "AshnaAI" if cfg.get("provider") == "ashna" else "API"
+            if key_:
                 try:
                     llm.ping(cfg, timeout=25)
-                    notes.append("✅ API key hoạt động — model %s" % cfg.get("model"))
+                    notes.append("✅ %s key hoạt động — model %s" % (prov, model_))
                 except Exception as e:
                     level = "warn" if level == "ok" else level
-                    notes.append("⚠️ API key/model chưa kiểm tra được: %s" % str(e)[:180])
+                    notes.append("⚠️ %s key/model chưa kiểm tra được: %s" % (prov, str(e)[:180]))
             else:
                 level = "err"
-                notes.append("❌ Chưa có API key")
+                notes.append("❌ Chưa có API key cho nhà cung cấp đang chọn (%s)" % prov)
 
             manager.restart()
             notes.append("🔁 Đã khởi động lại bot với cấu hình mới.")

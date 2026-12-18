@@ -81,7 +81,10 @@ def build_messages(system_prompt, history, user_text):
     return msgs
 
 
-def system_prompt(language):
+def system_prompt(language, override=""):
+    # Nếu admin đã sửa prompt trên web thì dùng bản đó; không thì dùng mặc định.
+    if str(override or "").strip():
+        return str(override).strip()
     return SYSTEM_PROMPT_EN if str(language).lower().startswith("en") else SYSTEM_PROMPT_VI
 
 

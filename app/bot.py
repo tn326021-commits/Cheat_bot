@@ -7,7 +7,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from . import config, llm, prompts, store
+from . import config, llm, prompts, sandbox, store
 
 TG_API_BASE = os.environ.get("TG_API_BASE", "https://api.telegram.org").rstrip("/")
 MAX_TG_LEN = 3900
@@ -120,6 +120,10 @@ class BotRunner(threading.Thread):
             )
             return
 
+        if cmd == "/py":
+            self.handle_py(chat_id, text, cfg)
+            return
+
         limit = int(cfg.get("daily_limit") or 0)
         if limit > 0 and store.usage_today(chat_id) >= limit:
             self.send(
@@ -132,7 +136,7 @@ class BotRunner(threading.Thread):
         self.typing(chat_id)
         history = store.history(chat_id, int(cfg.get("max_history") or 12))
         messages = prompts.build_messages(
-            prompts.system_prompt(cfg.get("language")), history, text
+            prompts.system_prompt(cfg.get("language"), cfg.get("system_prompt")), history, text
         )
         try:
             answer = llm.chat(cfg, messages)
@@ -152,6 +156,24 @@ class BotRunner(threading.Thread):
         store.add_message(chat_id, "assistant", answer)
         store.bump_usage(chat_id)
         self.send(chat_id, answer)
+
+    def handle_py(self, chat_id, text, cfg):
+        if not cfg.get("sandbox_enabled"):
+            self.send(chat_id, "🔒 Lệnh /py đang tắt.")
+            return
+        if not sandbox.is_allowed(chat_id, cfg):
+            self.send(chat_id, "⛔ Bạn chưa được cấp quyền dùng /py.")
+            return
+        code = sandbox.strip_fence(text[len("/py"):])
+        if not code:
+            self.send(chat_id, "Cách dùng: /py print(1 + 1)")
+            return
+        if not sandbox.is_admin(chat_id, cfg):
+            limit = int(cfg.get("py_daily_limit") or 0)
+            if not sandbox.take_quota(chat_id, limit):
+                self.send(chat_id, "⏳ Hôm nay bạn dùng hết %s lượt /py rồi." % limit)
+                return
+        self.send(chat_id, sandbox.run_python(code))
 
     # ---------- loop ----------
     def run(self):

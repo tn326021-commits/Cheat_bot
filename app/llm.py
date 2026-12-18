@@ -2,15 +2,15 @@ import json
 import urllib.error
 import urllib.request
 
+from . import config
+
 
 class LLMError(Exception):
     pass
 
 
 def chat(cfg, messages, timeout=90):
-    base = str(cfg.get("base_url") or "").rstrip("/")
-    key = str(cfg.get("api_key") or "")
-    model = str(cfg.get("model") or "")
+    base, key, model = config.active(cfg)
     if not base or not key or not model:
         raise LLMError("Thiếu base_url / api_key / model")
 
