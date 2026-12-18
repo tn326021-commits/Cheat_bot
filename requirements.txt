@@ -1,0 +1,2 @@
+# Không cần thư viện ngoài — bot chạy bằng Python thuần (3.9+).
+# File này để trống có chủ đích: pip install -r requirements.txt sẽ không làm gì cả.
