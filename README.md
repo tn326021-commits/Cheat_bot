@@ -175,3 +175,13 @@ Image có sẵn numpy, sympy và pillow. Muốn thêm thư viện thì sửa dò
 - Docker là lớp cách ly tốt cho nhóm tin cậy nhưng không tuyệt đối. Nếu mở cho người lạ thì nên dùng gVisor hoặc một máy ảo riêng.
 - Bộ đếm lượt /py lưu trong bộ nhớ nên sẽ reset khi bot khởi động lại.
 - Đặt `ADMIN_PASSWORD` để người khác không sửa được danh sách người dùng trên web.
+
+---
+
+## 10. Chỉ cần dán API key
+
+- **DeepSeek, OpenAI, Gemini, OpenRouter, Groq:** chỉ dán API key vào trang cấu hình. Bot tự nhận nhà cung cấp theo tiền tố key (ví dụ `gsk_` là Groq, `AIza` là Gemini, `sk-or-` là OpenRouter). Với key `sk-` thì bot thử DeepSeek rồi OpenAI. Sau đó bot lấy danh sách model và chọn model phù hợp. Chỉ các nhà cung cấp có trong `app/providers.py` được thử, bot không dò địa chỉ lạ.
+- **AshnaAI:** chỉ cần dán API key. Địa chỉ mặc định là `https://api.ashna.ai/v1/api`, bot tự lấy model từ đó. Muốn đổi thì sửa mục *Nâng cao: địa chỉ AshnaAI* hoặc biến môi trường `ASHNA_BASE_URL`.
+- Các ô *Nâng cao* chỉ dùng khi muốn ghi đè thủ công. Để trống thì bot tự xử lý.
+
+**Model AshnaAI:** bot ưu tiên `gpt-4.1-mini`, rồi lần lượt `deepseek-v4-flash`, `gemini-2.5-Flash`, `claude-haiku-4.5`. Nếu không có model nào trong số này, bot lấy model chat đầu tiên trong danh sách live. Danh sách đầy đủ (71 model) lấy từ `https://api.ashna.ai/v1/api/models`. Trong trang cấu hình, khi chọn routing trên AshnaAI, hãy chọn **Off** để model bot gửi được dùng đúng.
