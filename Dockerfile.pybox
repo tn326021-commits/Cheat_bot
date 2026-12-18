@@ -1,0 +1,10 @@
+# Image chỉ dùng để chạy code /py. KHÔNG chứa secret, KHÔNG có file của dự án.
+# Build: docker build -f Dockerfile.pybox -t cheatlab-pybox .
+FROM python:3.12-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 HOME=/tmp
+RUN pip install --no-cache-dir numpy sympy pillow \
+ && rm -rf /root/.cache
+
+USER 65534:65534
+WORKDIR /tmp

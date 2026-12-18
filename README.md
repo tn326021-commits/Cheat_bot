@@ -126,3 +126,52 @@ cheatbot/
 - `data/config.json` chứa token bot + API key → **ai có file này là điều khiển được bot và tiêu tiền API của bạn**. Đừng commit, đừng gửi cho người khác.
 - Luôn đặt `ADMIN_PASSWORD` khi chạy trên server có IP công khai, không thì ai cũng mở được trang cấu hình.
 - Token bot bị lộ thì vào @BotFather → `/revoke` để đổi token mới.
+
+---
+
+## 8. Cập nhật: system prompt, AshnaAI, Python sandbox
+
+**System prompt trên web:** mục *📝 System prompt* trong trang cấu hình. Sửa nội dung rồi bấm lưu là bot dùng ngay (không cần sửa code). Xoá hết nội dung rồi lưu để về mặc định.
+
+**AshnaAI:** mục *✨ AshnaAI*. Điền API key, base URL và model của AshnaAI, rồi chọn "AshnaAI" ở ô *Provider đang dùng*. Có thể điền bằng biến môi trường `ASHNA_API_KEY`, `ASHNA_BASE_URL`, `ASHNA_MODEL` và `AI_PROVIDER=ashna`. Base URL phải tương thích OpenAI (`/chat/completions`).
+
+**Python sandbox (`/py`):**
+- Mặc định tắt. Bật ở mục *🐍 Python sandbox* và điền Telegram ID của bạn ở mục *Tuỳ chọn*.
+- Chỉ đúng ID đó dùng được. Người khác gửi `/py` sẽ bị từ chối.
+- Code chạy trong tiến trình con, giới hạn 10 giây CPU và 256 MB RAM, và có thư mục tạm riêng.
+- **Giới hạn quan trọng:** đây không phải sandbox cách ly hoàn toàn. Code vẫn chạy trên máy chủ và có thể truy cập mạng cùng file khác. Chỉ bật khi bạn tin tưởng người điều khiển. Muốn an toàn hơn, chạy bằng Docker với `network_mode: none` và không mount thư mục nhạy cảm.
+- Đừng để `ADMIN_PASSWORD` trống khi bật sandbox trên server có IP công khai, vì khi đó bất kỳ ai mở được trang web cũng bật được sandbox.
+
+Biến môi trường mới:
+
+| Biến | Ý nghĩa |
+|---|---|
+| `AI_PROVIDER` | `custom` hoặc `ashna` |
+| `ASHNA_API_KEY` / `ASHNA_BASE_URL` / `ASHNA_MODEL` | cấu hình AshnaAI |
+| `SANDBOX_ENABLED` | `1` để bật `/py` |
+
+---
+
+## 9. Python sandbox bằng Docker (thay cho mục 8 phần /py)
+
+Mỗi lệnh `/py` chạy trong một container Docker mới rồi bị xoá. Container:
+- không có mạng (`--network none`)
+- không có file nào của dự án, không có `data/config.json`, không có token hay API key
+- chỉ ghi được vào `/tmp` (64 MB, mất sau khi chạy xong)
+- giới hạn 10 giây, 512 MB RAM, 1 CPU, 64 tiến trình, không có quyền Linux nào
+
+**Cài đặt trên máy chủ (cần Docker):**
+
+```bash
+docker build -f Dockerfile.pybox -t cheatlab-pybox .
+```
+
+Image có sẵn numpy, sympy và pillow. Muốn thêm thư viện thì sửa dòng `pip install` trong `Dockerfile.pybox` rồi build lại.
+
+**Cấu hình trên web:** bật checkbox *Bật lệnh /py*, điền Telegram ID của bạn bè (cách nhau bằng dấu phẩy) và số lượt mỗi người mỗi ngày. Admin luôn dùng được và không bị giới hạn.
+
+**Lưu ý:**
+- Bot phải chạy trên máy có Docker, và người chạy bot có quyền gọi Docker. Quyền này tương đương quyền root trên máy, nên chỉ chạy trên máy bạn tin tưởng.
+- Docker là lớp cách ly tốt cho nhóm tin cậy nhưng không tuyệt đối. Nếu mở cho người lạ thì nên dùng gVisor hoặc một máy ảo riêng.
+- Bộ đếm lượt /py lưu trong bộ nhớ nên sẽ reset khi bot khởi động lại.
+- Đặt `ADMIN_PASSWORD` để người khác không sửa được danh sách người dùng trên web.
