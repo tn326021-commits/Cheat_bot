@@ -52,6 +52,9 @@
   ol.steps{margin:0;padding-left:20px;color:#c7d2e2;font-size:13.5px;line-height:1.9}
   ol.steps code{background:#0b1120;border:1px solid var(--line);padding:1px 6px;border-radius:6px;font-size:12.5px}
   .foot{text-align:center;color:#54607a;font-size:12px;margin-top:22px}
+  .toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+  .btn.small{margin-top:0;width:auto;padding:9px 14px;font-size:13.5px;border-radius:10px}
+  .counter{margin-left:auto;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
   @media(max-width:600px){
     .row{grid-template-columns:1fr}
     body{padding:16px 12px 50px}
@@ -94,57 +97,17 @@
     </div>
 
     <div class="card">
-      <h2>🧠 API của AI</h2>
-      <label>Nhà cung cấp (chọn để tự điền base_url + model)</label>
-      <select id="preset">
-        <option value="">— Chọn nhanh —</option>
-        <option value="https://api.deepseek.com/v1|deepseek-chat">DeepSeek (deepseek-chat)</option>
-        <option value="https://api.openai.com/v1|gpt-4o-mini">OpenAI (gpt-4o-mini)</option>
-        <option value="https://generativelanguage.googleapis.com/v1beta/openai|gemini-2.0-flash">Google Gemini (OpenAI-compat)</option>
-        <option value="https://openrouter.ai/api/v1|deepseek/deepseek-chat">OpenRouter</option>
-        <option value="https://api.groq.com/openai/v1|llama-3.3-70b-versatile">Groq</option>
-      </select>
-
-      <label>API key</label>
+      <h2>🧠 AshnaAI <span class="badge">API duy nhất</span></h2>
+      <label>AshnaAI API key</label>
       <input type="password" name="api_key" autocomplete="off"
              placeholder="{{API_KEY_MASK}}">
-      <div class="hint">Key của bạn chỉ lưu trên server này, không gửi đi đâu khác.</div>
+      <div class="hint">Lấy key tại <a href="https://app.ashna.ai/account?tab=api" target="_blank" rel="noopener">app.ashna.ai → Account → API</a>. Key chỉ lưu trên server này, không gửi đi đâu khác.</div>
 
-      <div class="row">
-        <div>
-          <label>Base URL</label>
-          <input type="text" name="base_url" id="base_url" value="{{BASE_URL}}" placeholder="https://api.deepseek.com/v1">
-        </div>
-        <div>
-          <label>Model</label>
-          <input type="text" name="model" id="model" value="{{MODEL}}" placeholder="deepseek-chat">
-        </div>
-      </div>
-    </div>
+      <label>Model</label>
+      <select name="model">{{MODEL_OPTIONS}}</select>
+      <div class="hint">Chọn model từ danh sách — không cần gõ tay. Danh sách tự lấy từ tài khoản của bạn nếu key hợp lệ.</div>
 
-    <div class="card">
-      <h2>✨ AshnaAI <span class="badge">tuỳ chọn</span></h2>
-      <label>Provider đang dùng cho bot</label>
-      <select name="provider">
-        <option value="custom" {{PROV_CUSTOM}}>API ở trên (DeepSeek / OpenAI / …)</option>
-        <option value="ashna" {{PROV_ASHNA}}>AshnaAI</option>
-      </select>
-
-      <label>AshnaAI API key</label>
-      <input type="password" name="ashna_api_key" autocomplete="off"
-             placeholder="{{ASHNA_KEY_MASK}}">
-
-      <div class="row">
-        <div>
-          <label>AshnaAI base URL</label>
-          <input type="text" name="ashna_base_url" value="{{ASHNA_BASE_URL}}" placeholder="địa chỉ API (OpenAI-compatible)">
-        </div>
-        <div>
-          <label>AshnaAI model</label>
-          <input type="text" name="ashna_model" value="{{ASHNA_MODEL}}" placeholder="tên model">
-        </div>
-      </div>
-      <div class="hint">Lấy base URL và tên model trong tài liệu của AshnaAI. Chọn "AshnaAI" ở ô trên để bot dùng provider này.</div>
+      <div class="hint" style="margin-top:12px">Base URL cố định: <code>https://api.ashna.ai/v1/api</code></div>
     </div>
 
     <div class="card">
@@ -165,8 +128,23 @@
 
     <div class="card">
       <h2>📝 System prompt (nhân vật của bot)</h2>
-      <textarea name="system_prompt" rows="14" style="width:100%;background:var(--card2);border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:12px;font:13.5px/1.6 ui-monospace,Consolas,monospace;resize:vertical;outline:none">{{SYSTEM_PROMPT}}</textarea>
+      <textarea name="system_prompt" id="system_prompt" rows="14"
+        style="width:100%;background:var(--card2);border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:12px;font:13.5px/1.6 ui-monospace,Consolas,monospace;resize:vertical;outline:none">{{SYSTEM_PROMPT}}</textarea>
       <div class="hint">{{PROMPT_NOTE}}</div>
+
+      <div class="toolbar">
+        <button class="btn small" type="submit" formaction="/save-prompt" formmethod="post">💾 Lưu prompt</button>
+        <button class="btn small ghost" type="button" id="btn-clear-prompt">🧹 Xoá hết</button>
+        <button class="btn small ghost" type="submit" formaction="/reset-prompt" formmethod="post"
+                onclick="return confirm('Khôi phục system prompt về bản mặc định?')">♻️ Khôi phục mặc định</button>
+        <span class="counter" id="prompt-count"></span>
+      </div>
+      <div class="hint">Nút <b>Lưu prompt</b> chỉ lưu phần prompt, không khởi động lại bot — có hiệu lực ngay từ câu hỏi tiếp theo.</div>
+      <details style="margin-top:10px">
+        <summary style="cursor:pointer;color:var(--muted);font-size:12.5px">📄 Xem prompt mặc định</summary>
+        <pre style="white-space:pre-wrap;background:var(--card2);border:1px solid var(--line);border-radius:10px;
+                    padding:12px;font:12.5px/1.55 ui-monospace,Consolas,monospace;color:#c7d2e2;margin:10px 0 0">{{DEFAULT_PROMPT}}</pre>
+      </details>
     </div>
 
     <div class="card">
@@ -237,11 +215,18 @@
       }
     }catch(e){ badge.textContent='?'; txt.textContent='Không đọc được trạng thái'; }
   }
-  document.getElementById('preset').addEventListener('change', e=>{
-    if(!e.target.value) return;
-    const [base, model] = e.target.value.split('|');
-    document.getElementById('base_url').value = base;
-    document.getElementById('model').value = model;
+  const ta = document.getElementById('system_prompt');
+  const cnt = document.getElementById('prompt-count');
+  function updCount(){ if(ta && cnt) cnt.textContent = ta.value.length + ' ký tự'; }
+  if(ta){
+    ta.addEventListener('input', updCount);
+    updCount();
+  }
+  const btnClear = document.getElementById('btn-clear-prompt');
+  if(btnClear) btnClear.addEventListener('click', ()=>{
+    if(confirm('Xoá hết nội dung prompt đang soạn? (Chưa lưu gì cả — cần bấm Lưu prompt sau.)')){
+      ta.value = ''; updCount(); ta.focus();
+    }
   });
   poll();
   setInterval(poll, 4000);
